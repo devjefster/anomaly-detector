@@ -1,0 +1,49 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - anomaly-net
+
+  producer:
+    build: ./producer
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      QUEUE_NAME: data-points
+      MEAN: "50.0"
+      STD_DEV: "5.0"
+      PUBLISH_INTERVAL_MS: "500"
+      ANOMALY_PROBABILITY: "0.05"
+    networks:
+      - anomaly-net
+
+  consumer:
+    build: ./consumer
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      QUEUE_NAME: data-points
+      WINDOW_SIZE: "50"
+      Z_THRESHOLD: "3.0"
+    networks:
+      - anomaly-net
+
+networks:
+  anomaly-net:
+    driver: bridge
